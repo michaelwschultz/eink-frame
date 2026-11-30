@@ -12,18 +12,15 @@ When the Pi can't reach the internet, run this script. It:
 4. The Pi connects to your real network and shuts down the AP
 """
 
-import base64
 import json
 import os
-import signal
-import socket
 import subprocess
 import sys
 import time
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 
-from wifi_config import load_credentials, save_credentials, needs_setup
+from wifi_config import load_credentials, save_credentials
 
 # Access point config
 AP_SSID = "eink-frame-setup"

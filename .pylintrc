@@ -1,0 +1,13 @@
+[MESSAGES CONTROL]
+disable =
+    unspecified-encoding,
+    broad-exception-caught,
+    redefined-outer-name,
+    missing-module-docstring,
+    missing-class-docstring,
+    missing-function-docstring,
+    invalid-name,
+    line-too-long,
+    too-few-public-methods,
+    too-many-locals,
+    import-outside-toplevel
