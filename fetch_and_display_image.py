@@ -25,6 +25,15 @@ OUTPUT_PATH = os.path.join(IMAGES_DIR, "fetched-image.png")
 LOCK_FILE = "/tmp/eink-frame.lock"
 BACKEND_URL = os.environ.get("EINK_BACKEND_URL", "https://eink.schultz.co").rstrip("/")
 FRAME_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+# Optional HTTP Basic Auth (e.g. when Pangolin fronts the backend with its
+# legacy basic-auth option on these paths; SSO cannot authenticate a script).
+AUTH_USER = os.environ.get("EINK_AUTH_USER", "")
+AUTH_PASS = os.environ.get("EINK_AUTH_PASS", "")
+AUTH = (AUTH_USER, AUTH_PASS) if AUTH_USER and AUTH_PASS else None
+# Signed /img URLs served by the backend (GET /api/frames/images). /img
+# requires the token embedded in these URLs, so images are fetched via this
+# map; the last good map is kept when the backend is briefly unreachable.
+IMAGE_URLS: dict[str, str] = {}
 
 
 @contextmanager
@@ -112,6 +121,21 @@ def set_named_state(frame_list, frame_name):
     return index
 
 
+def refresh_image_urls():
+    """Fetch signed image URLs from the backend. Best-effort: keeps the last
+    good map on failure so a temporary backend outage doesn't strand the panel."""
+    global IMAGE_URLS
+    url = f"{BACKEND_URL}/api/frames/images"
+    try:
+        response = requests.get(url, timeout=10, auth=AUTH)
+        if response.status_code == 200:
+            IMAGE_URLS = response.json().get("images") or {}
+        else:
+            print(f"Failed to fetch image URLs. Status code: {response.status_code} (keeping stale URLs)")
+    except requests.RequestException as err:
+        print(f"An error occurred fetching image URLs: {err}")
+
+
 def fetch_frame_list(allow_fallback=True):
     """Fetch the list of frame states from the server."""
     url = f"{BACKEND_URL}/api/frames"
@@ -124,6 +148,7 @@ def fetch_frame_list(allow_fallback=True):
             frame_list: list[str] = response.json()
             if isinstance(frame_list, list) and frame_list:
                 print(f"Possible frame states updated {frame_list}")
+                refresh_image_urls()
                 return frame_list
 
         print(f"Failed to fetch list of frames. Status code: {response.status_code}")
@@ -140,11 +165,11 @@ def fetch_image_by_name(frame_name):
         print(f"Invalid frame name: {frame_name!r}")
         return False
 
-    url = f"{BACKEND_URL}/img/{frame_name}.png"
+    url = IMAGE_URLS.get(frame_name) or f"{BACKEND_URL}/img/{frame_name}.png"
     start_time = time.time()
 
     try:
-        response = requests.get(url, timeout=20)
+        response = requests.get(url, timeout=20, auth=AUTH)
 
         if response.status_code == 200:
             content_type = response.headers.get("Content-Type", "")
