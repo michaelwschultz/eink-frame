@@ -22,8 +22,10 @@ LOCAL_IMG = "./images/fetched-image.png"
 
 def load_image():
     """Load the image and process it for red, white, and black display"""
-    # Crop image to the correct size or thie image wont be sent to the display
-    image = Image.open(LOCAL_IMG).crop((0, 0, EPD_WIDTH, EPD_HEIGHT))
+    # Crop image to the correct size or thie image wont be sent to the display.
+    # The backend now sends palette-mode PNGs (40-60% smaller); PIL hands back
+    # raw palette indexes on those, so flatten to RGB before pixel unpacking.
+    image = Image.open(LOCAL_IMG).convert("RGB").crop((0, 0, EPD_WIDTH, EPD_HEIGHT))
 
     # Create a new image with RGBA mode to strip out the red channel
     red_channel = Image.new("RGB", image.size)
